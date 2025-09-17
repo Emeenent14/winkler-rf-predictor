@@ -4,11 +4,18 @@ import numpy as np
 import joblib
 import json
 import os
-import matplotlib.pyplot as plt
-import seaborn as sns
 from datetime import datetime
 import plotly.express as px
 import plotly.graph_objects as go
+
+# Optional matplotlib import with error handling
+try:
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    MATPLOTLIB_AVAILABLE = True
+except ImportError:
+    MATPLOTLIB_AVAILABLE = False
+    st.warning("Matplotlib not available. Using Plotly for all visualizations.")
 
 # Configure page
 st.set_page_config(
@@ -57,17 +64,42 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+def get_base_path():
+    """Get the base path where the script is located"""
+    return os.path.dirname(os.path.abspath(__file__))
+
 def load_model_and_features():
     """Load the trained model and feature names"""
     try:
-        model_path = 'outputs/models/beam_deflection_rf_model.joblib'
-        features_path = 'outputs/models/feature_names.joblib'
+        base_path = get_base_path()
+        model_path = os.path.join(base_path, 'outputs', 'models', 'beam_deflection_rf_model.joblib')
+        features_path = os.path.join(base_path, 'outputs', 'models', 'feature_names.joblib')
+        
+        # Debug information
+        st.write(f"**Debug Info:**")
+        st.write(f"Base path: {base_path}")
+        st.write(f"Looking for model at: {model_path}")
+        st.write(f"Looking for features at: {features_path}")
+        st.write(f"Model file exists: {os.path.exists(model_path)}")
+        st.write(f"Features file exists: {os.path.exists(features_path)}")
         
         if os.path.exists(model_path) and os.path.exists(features_path):
             model = joblib.load(model_path)
             feature_names = joblib.load(features_path)
+            st.success("✅ Model and features loaded successfully!")
             return model, feature_names
         else:
+            # List what files actually exist
+            outputs_path = os.path.join(base_path, 'outputs')
+            if os.path.exists(outputs_path):
+                st.write("Files in outputs directory:")
+                for root, dirs, files in os.walk(outputs_path):
+                    level = root.replace(outputs_path, '').count(os.sep)
+                    indent = ' ' * 2 * level
+                    st.write(f"{indent}{os.path.basename(root)}/")
+                    subindent = ' ' * 2 * (level + 1)
+                    for file in files:
+                        st.write(f"{subindent}{file}")
             return None, None
     except Exception as e:
         st.error(f"Error loading model: {str(e)}")
@@ -76,7 +108,10 @@ def load_model_and_features():
 def load_training_data():
     """Load the original training data for reference ranges"""
     try:
-        with open('beam_winkler_dataset.json', 'r') as file:
+        base_path = get_base_path()
+        data_path = os.path.join(base_path, 'beam_winkler_dataset.json')
+        
+        with open(data_path, 'r') as file:
             data = json.load(file)
         return pd.DataFrame(data)
     except Exception as e:
@@ -154,7 +189,17 @@ def main():
         Please ensure you have:
         1. Run `beam_winkler_random_forest.py` first to train the model
         2. The `outputs/models/` directory contains the trained model files
-        """)
+        
+        **Current working directory:** {}
+        """.format(os.getcwd()))
+        
+        # Show directory structure for debugging
+        st.write("**Current directory contents:**")
+        for item in os.listdir("."):
+            if os.path.isdir(item):
+                st.write(f"📁 {item}/")
+            else:
+                st.write(f"📄 {item}")
         return
     
     # Sidebar for model information
@@ -163,7 +208,9 @@ def main():
         
         # Load and display metrics if available
         try:
-            with open('outputs/metrics.json', 'r') as f:
+            base_path = get_base_path()
+            metrics_path = os.path.join(base_path, 'outputs', 'metrics.json')
+            with open(metrics_path, 'r') as f:
                 metrics = json.load(f)
             
             st.metric("R² Score", f"{metrics['test_r2']:.4f}")

@@ -1,0 +1,19 @@
+BEAM DEFLECTION PREDICTION - MODEL PERFORMANCE METRICS
+============================================================
+
+Generated on: 2025-09-17 10:08:09
+
+TRAINING SET PERFORMANCE:
+  R² Score: 0.9172
+  RMSE: 0.410 mm
+  MAE: 0.331 mm
+
+TEST SET PERFORMANCE:
+  R² Score: 0.7158
+  RMSE: 0.849 mm
+  MAE: 0.585 mm
+
+MODEL INTERPRETATION:
+  • R² of 71.6% means the model explains 71.6% of variance in deflection
+  • On average, predictions are off by ±0.58 mm (MAE)
+  • RMSE of 0.85 mm penalizes larger errors more heavily

@@ -75,31 +75,11 @@ def load_model_and_features():
         model_path = os.path.join(base_path, 'outputs', 'models', 'beam_deflection_rf_model.joblib')
         features_path = os.path.join(base_path, 'outputs', 'models', 'feature_names.joblib')
         
-        # Debug information
-        st.write(f"**Debug Info:**")
-        st.write(f"Base path: {base_path}")
-        st.write(f"Looking for model at: {model_path}")
-        st.write(f"Looking for features at: {features_path}")
-        st.write(f"Model file exists: {os.path.exists(model_path)}")
-        st.write(f"Features file exists: {os.path.exists(features_path)}")
-        
         if os.path.exists(model_path) and os.path.exists(features_path):
             model = joblib.load(model_path)
             feature_names = joblib.load(features_path)
-            st.success("✅ Model and features loaded successfully!")
             return model, feature_names
         else:
-            # List what files actually exist
-            outputs_path = os.path.join(base_path, 'outputs')
-            if os.path.exists(outputs_path):
-                st.write("Files in outputs directory:")
-                for root, dirs, files in os.walk(outputs_path):
-                    level = root.replace(outputs_path, '').count(os.sep)
-                    indent = ' ' * 2 * level
-                    st.write(f"{indent}{os.path.basename(root)}/")
-                    subindent = ' ' * 2 * (level + 1)
-                    for file in files:
-                        st.write(f"{subindent}{file}")
             return None, None
     except Exception as e:
         st.error(f"Error loading model: {str(e)}")
@@ -189,17 +169,7 @@ def main():
         Please ensure you have:
         1. Run `beam_winkler_random_forest.py` first to train the model
         2. The `outputs/models/` directory contains the trained model files
-        
-        **Current working directory:** {}
-        """.format(os.getcwd()))
-        
-        # Show directory structure for debugging
-        st.write("**Current directory contents:**")
-        for item in os.listdir("."):
-            if os.path.isdir(item):
-                st.write(f"📁 {item}/")
-            else:
-                st.write(f"📄 {item}")
+        """)
         return
     
     # Sidebar for model information

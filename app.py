@@ -153,6 +153,140 @@ def create_prediction_visualization(prediction, training_data):
         return fig
     return None
 
+def create_model_performance_plots(model, training_data):
+    """Create comprehensive model performance visualizations"""
+    plots = {}
+    
+    if training_data is None:
+        return plots
+    
+    try:
+        # Prepare data for predictions
+        X = training_data.drop(columns=['Max Deflection (mm)'])
+        y_actual = training_data['Max Deflection (mm)']
+        
+        # Encode Load Type
+        X_encoded = X.copy()
+        if 'Load Type' in X_encoded.columns:
+            X_encoded['Load Type'] = X_encoded['Load Type'].map({'Impact': 1, 'Harmonic': 0})
+        
+        # Get predictions
+        y_pred = model.predict(X_encoded)
+        residuals = y_actual - y_pred
+        
+        # 1. PREDICTED VS ACTUAL PLOT
+        fig1 = go.Figure()
+        
+        fig1.add_trace(go.Scatter(
+            x=y_actual,
+            y=y_pred,
+            mode='markers',
+            name='Predictions',
+            marker=dict(size=10, color='#2E86AB', opacity=0.7),
+            text=[f"Actual: {a:.2f}<br>Predicted: {p:.2f}<br>Error: {a-p:.2f}" 
+                  for a, p in zip(y_actual, y_pred)],
+            hovertemplate='%{text}<extra></extra>'
+        ))
+        
+        # Perfect prediction line
+        min_val, max_val = y_actual.min(), y_actual.max()
+        fig1.add_trace(go.Scatter(
+            x=[min_val, max_val],
+            y=[min_val, max_val],
+            mode='lines',
+            name='Perfect Prediction',
+            line=dict(color='red', dash='dash', width=2)
+        ))
+        
+        fig1.update_layout(
+            title="Predicted vs Actual Deflection",
+            xaxis_title="Actual Max Deflection (mm)",
+            yaxis_title="Predicted Max Deflection (mm)",
+            showlegend=True,
+            height=400
+        )
+        
+        plots['predicted_vs_actual'] = fig1
+        
+        # 2. RESIDUALS DISTRIBUTION
+        fig2 = go.Figure()
+        
+        fig2.add_trace(go.Histogram(
+            x=residuals,
+            nbinsx=15,
+            name='Residuals',
+            marker=dict(color='#A23B72', opacity=0.7),
+            hovertemplate='Error Range: %{x}<br>Count: %{y}<extra></extra>'
+        ))
+        
+        # Add mean line
+        fig2.add_vline(
+            x=0,
+            line_dash="dash",
+            line_color="green",
+            line_width=2,
+            annotation_text="Zero Error"
+        )
+        
+        fig2.update_layout(
+            title="Residuals Distribution (Prediction Errors)",
+            xaxis_title="Residuals (Actual - Predicted) mm",
+            yaxis_title="Frequency",
+            showlegend=True,
+            height=400
+        )
+        
+        plots['residuals'] = fig2
+        
+        # 3. FEATURE IMPORTANCE
+        feature_names = X_encoded.columns.tolist()
+        importances = model.feature_importances_
+        
+        # Sort by importance
+        indices = np.argsort(importances)[::-1]
+        sorted_features = [feature_names[i] for i in indices]
+        sorted_importances = importances[indices]
+        
+        fig3 = go.Figure()
+        
+        fig3.add_trace(go.Bar(
+            y=sorted_features,
+            x=sorted_importances,
+            orientation='h',
+            marker=dict(color='#F18F01', opacity=0.8),
+            text=[f'{imp:.3f}' for imp in sorted_importances],
+            textposition='outside',
+            hovertemplate='%{y}<br>Importance: %{x:.4f}<extra></extra>'
+        ))
+        
+        fig3.update_layout(
+            title="Feature Importance (Most Influential Parameters)",
+            xaxis_title="Importance Score",
+            yaxis_title="Features",
+            showlegend=False,
+            height=500,
+            margin=dict(l=250)  # More space for feature names
+        )
+        
+        plots['feature_importance'] = fig3
+        
+        # Calculate performance metrics for display
+        from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+        r2 = r2_score(y_actual, y_pred)
+        rmse = np.sqrt(mean_squared_error(y_actual, y_pred))
+        mae = mean_absolute_error(y_actual, y_pred)
+        
+        plots['metrics'] = {
+            'r2': r2,
+            'rmse': rmse,
+            'mae': mae
+        }
+        
+    except Exception as e:
+        st.error(f"Error creating performance plots: {str(e)}")
+    
+    return plots
+
 def main():
     # Header
     st.markdown('<h1 class="main-header">🏗️ Beam Deflection Predictor</h1>', unsafe_allow_html=True)
@@ -203,9 +337,74 @@ def main():
         - Building foundation systems
         - Pavement engineering
         """)
+        
+        st.markdown("---")
+        
+        # Add button to view model performance
+        if st.button("📈 View Model Performance", use_container_width=True):
+            st.session_state['show_performance'] = True
     
     # Main input section
     st.header("🔧 Input Parameters")
+    
+    # Show Model Performance Section if requested
+    if 'show_performance' not in st.session_state:
+        st.session_state['show_performance'] = False
+    
+    if st.session_state['show_performance']:
+        st.markdown("---")
+        st.header("📊 Model Performance Analysis")
+        
+        with st.spinner("Generating performance visualizations..."):
+            performance_plots = create_model_performance_plots(model, training_data)
+        
+        if performance_plots:
+            # Display metrics summary
+            if 'metrics' in performance_plots:
+                col1, col2, col3 = st.columns(3)
+                with col1:
+                    st.metric("R² Score", f"{performance_plots['metrics']['r2']:.4f}")
+                with col2:
+                    st.metric("RMSE", f"{performance_plots['metrics']['rmse']:.3f} mm")
+                with col3:
+                    st.metric("MAE", f"{performance_plots['metrics']['mae']:.3f} mm")
+            
+            # Create tabs for different plots
+            tab1, tab2, tab3 = st.tabs(["🎯 Predicted vs Actual", "📊 Residuals", "⭐ Feature Importance"])
+            
+            with tab1:
+                st.markdown("""
+                **What this shows:** How well the model's predictions match actual deflection values.
+                - Points close to the red line = accurate predictions
+                - Points far from the line = prediction errors
+                """)
+                if 'predicted_vs_actual' in performance_plots:
+                    st.plotly_chart(performance_plots['predicted_vs_actual'], use_container_width=True)
+            
+            with tab2:
+                st.markdown("""
+                **What this shows:** Distribution of prediction errors (residuals).
+                - Centered around zero = unbiased predictions
+                - Narrow distribution = consistent accuracy
+                - Normal distribution shape = good model behavior
+                """)
+                if 'residuals' in performance_plots:
+                    st.plotly_chart(performance_plots['residuals'], use_container_width=True)
+            
+            with tab3:
+                st.markdown("""
+                **What this shows:** Which parameters have the most influence on deflection predictions.
+                - Higher values = more important for prediction
+                - Use this to understand which beam properties matter most
+                """)
+                if 'feature_importance' in performance_plots:
+                    st.plotly_chart(performance_plots['feature_importance'], use_container_width=True)
+        
+        if st.button("✖ Hide Performance Analysis"):
+            st.session_state['show_performance'] = False
+            st.rerun()
+        
+        st.markdown("---")
     
     # Create two columns for inputs
     col1, col2 = st.columns(2)
@@ -340,7 +539,7 @@ def main():
             
             # Engineering interpretation
             st.markdown('<div class="info-box">', unsafe_allow_html=True)
-            st.markdown("### 📋 Engineering Interpretation")
+            st.markdown("### 📐 Engineering Interpretation")
             
             # Deflection categories
             if prediction < 5:
@@ -364,11 +563,11 @@ def main():
             
             # Recommendations
             if prediction > 10:
-                st.warning("🔍 **Recommendation:** High deflection detected. Consider increasing beam stiffness or foundation support.")
+                st.warning("💡 **Recommendation:** High deflection detected. Consider increasing beam stiffness or foundation support.")
             elif prediction < 3:
-                st.info("✅ **Note:** Very low deflection suggests conservative design.")
+                st.info("✓ **Note:** Very low deflection suggests conservative design.")
             else:
-                st.success("✅ **Result:** Deflection within typical engineering range.")
+                st.success("✓ **Result:** Deflection within typical engineering range.")
                 
             st.markdown('</div>', unsafe_allow_html=True)
             
